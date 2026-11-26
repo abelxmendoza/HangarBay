@@ -102,3 +102,34 @@ v0.1 — first native build, written 2026-10-23. Runtime probes are real
 currently show their out-of-band verified state and move in-app with the
 runtime bridge. Provisioning/download engine lands with the packaging step
 (one setup script + golden image) described in the project notes.
+
+## Native Linux dashboard
+
+Run this from the HangarBay checkout on Ubuntu or inside an Ubuntu guest:
+
+```bash
+python3 linux/dashboard.py --workspace ~/Desktop
+```
+
+Darkstar opens a loopback-only dashboard at `http://127.0.0.1:8765`.
+It reads local Ubuntu, ROS 2, Gazebo and GPU information and discovers
+supported repositories beneath the workspace directory. It uses the local
+Linux environment directly and requires no VM or additional Python packages.
+
+Under **Missions**, **Run Omega‑1** uses the existing Omega-Code headless
+Gazebo runner and its local sala fixture. Omega-Code's own runtime
+dependencies must be installed. Darkstar copies the fixture into a private
+run directory under `~/.local/state/darkstar/runs` (or `XDG_STATE_HOME`),
+keeps the runtime log and evidence, and plots the ground-truth pose trace
+when one is available. A recorded result can contain a failed verdict.
+Use **Ctrl+C** in the dashboard terminal to stop the server and its active
+mission.
+
+```bash
+python3 -m unittest discover -s linux -v
+```
+
+The macOS and Linux Fleet Overview render the same HTML, CSS, and JavaScript
+from `Sources/RoboticsControlCenter/Overview`. Runtime adapters supply local
+Ubuntu readings on Linux and UTM controls on macOS. The other macOS views
+remain native SwiftUI.

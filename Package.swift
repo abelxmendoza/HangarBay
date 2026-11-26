@@ -28,7 +28,7 @@ let package = Package(
         .executableTarget(
             name: "RoboticsControlCenter",
             dependencies: ["DarkstarCore", "DarkstarLink"],
-            resources: [.process("hangar-bay-logo.png")]
+            resources: [.process("hangar-bay-logo.png"), .copy("Overview")]
         ),
         .testTarget(
             name: "DarkstarCoreTests",

@@ -1,265 +1,161 @@
 import SwiftUI
+import WebKit
 import DarkstarCore
 
-struct DashboardView: View {
+/// Renders the same Fleet Overview assets as the native Linux dashboard.
+struct DashboardView: NSViewRepresentable {
     @EnvironmentObject private var runtime: RuntimeController
 
-    /// Powered on, per UTM. Drives memory headroom and Start/Stop.
-    private var runtimeRunning: Bool { runtime.vmState == "Running" }
-    /// Powered on and answered the last probe — the only state that earns LIVE.
-    private var runtimeLive: Bool { runtime.isRuntimeLive }
+    func makeCoordinator() -> Coordinator { Coordinator(runtime: runtime) }
 
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 24) {
-                header
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 250), spacing: 16)], spacing: 16) {
-                    runtimeCard
-                    pairingCard
-                    px4Card
-                    linkCard
-                }
-                resourcesCard
-                Text("The runtime does the heavy lifting underneath — ROS 2, Gazebo and PX4 live there, so this Mac stays a clean place to think, design and review.")
-                    .foregroundStyle(.secondary)
-                    .frame(maxWidth: 640, alignment: .leading)
-            }
-            .padding(24)
-            .frame(maxWidth: 980, alignment: .leading)
+    func makeNSView(context: Context) -> WKWebView {
+        let configuration = WKWebViewConfiguration()
+        configuration.userContentController.add(context.coordinator, name: "darkstarAction")
+        let view = WKWebView(frame: .zero, configuration: configuration)
+        view.navigationDelegate = context.coordinator
+        guard let page = Bundle.module.url(forResource: "index", withExtension: "html", subdirectory: "Overview"),
+              let folder = Bundle.module.resourceURL else {
+            view.loadHTMLString("<p>Fleet Overview assets are missing.</p>", baseURL: nil)
+            return view
         }
-        .background(HB.obsidian)
-        .navigationTitle("Dashboard")
+        view.loadFileURL(page, allowingReadAccessTo: folder)
+        return view
     }
 
-    private var header: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            BrandLogo(height: 200, cornerRadius: 18)
-                .padding(.bottom, 4)
-            Eyebrow("COMMAND DECK / 01")
-            Text("Fleet Overview")
-                .font(.largeTitle.bold())
-                .foregroundStyle(HB.frost)
-            Text("BUILD • EXPLORE • DEPLOY · \(runtime.hostSummary)")
-                .foregroundStyle(.secondary)
-            HStack(spacing: 8) {
-                if runtimeLive {
-                    EvidenceChip(.live, label: "RUNTIME · LIVE")
-                } else {
-                    EvidenceChip(.unknown, label: "RUNTIME · \(runtime.vmStatusLabel.uppercased())")
-                }
-                EvidenceChip(.recorded, label: "GOLDEN DEMO · PASS")
-                EvidenceChip(.demo, label: "FLEET · SAMPLE")
-            }
-            .padding(.top, 2)
-        }
+    func updateNSView(_ view: WKWebView, context: Context) {
+        context.coordinator.update(view)
     }
 
-    private var runtimeCard: some View {
-        Card(title: "Linux Runtime", icon: "server.rack",
-             chip: runtimeLive ? EvidenceChip(.live) : EvidenceChip(.unknown, label: runtime.vmStatusLabel.uppercased())) {
-            LabeledContent("Virtual machine", value: runtime.vmName)
-            LabeledContent("State", value: runtime.vmStatusLabel)
-            if let message = runtime.runtimeHealth.userMessage {
-                Text(message)
-                    .font(.callout.weight(runtime.runtimeHealth.isUnresponsive ? .semibold : .regular))
-                    .foregroundStyle(runtime.runtimeHealth.isUnresponsive ? HB.alert : .secondary)
-                if let recovery = runtime.runtimeHealth.recoverySuggestion {
-                    Text(recovery).font(.callout).foregroundStyle(.secondary)
-                }
-            }
-            HStack {
-                if runtime.runtimeHealth.isUnresponsive || runtime.isForceRestarting {
-                    Button(runtime.isForceRestarting ? "Restarting…" : "Force restart") { runtime.forceRestartVM() }
-                        .buttonStyle(.borderedProminent)
-                        .tint(HB.signal)
-                        .disabled(runtime.isForceRestarting)
-                } else if runtimeRunning {
-                    Button("Stop") { runtime.stopVM() }
-                } else {
-                    Button("Start") { runtime.startVM() }
-                        .buttonStyle(.borderedProminent)
-                        .tint(HB.signal)
-                }
-                Button("Console") { runtime.openConsole() }
-                Button("SSH") { runtime.openSSHTerminal() }
-            }
-            .padding(.top, 4)
-            if let error = runtime.lastActionError {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(error.userMessage)
-                        .font(.callout.weight(.semibold))
-                        .foregroundStyle(HB.alert)
-                    if let recovery = error.recoverySuggestion {
-                        Text(recovery)
-                            .font(.callout)
-                            .foregroundStyle(.secondary)
-                    }
-                    Button("Dismiss") { runtime.clearActionError() }
-                        .controlSize(.small)
-                }
-                .padding(.top, 6)
+    static func dismantleNSView(_ view: WKWebView, coordinator: Coordinator) {
+        view.configuration.userContentController.removeScriptMessageHandler(forName: "darkstarAction")
+        view.navigationDelegate = nil
+    }
+
+    @MainActor final class Coordinator: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
+        let runtime: RuntimeController
+        private var loaded = false
+        private var lastData: Data?
+
+        init(runtime: RuntimeController) { self.runtime = runtime }
+
+        func webView(_ view: WKWebView, didFinish navigation: WKNavigation!) {
+            loaded = true
+            lastData = nil
+            update(view)
+        }
+
+        func webView(_ view: WKWebView, decidePolicyFor action: WKNavigationAction,
+                     decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+            decisionHandler(action.request.url?.isFileURL == true ? .allow : .cancel)
+        }
+
+        func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+            guard message.frameInfo.isMainFrame,
+                  message.frameInfo.request.url?.isFileURL == true,
+                  let action = message.body as? String else { return }
+            switch action {
+            case "start": runtime.startVM()
+            case "stop": runtime.stopVM()
+            case "restart": runtime.forceRestartVM()
+            case "console": runtime.openConsole()
+            case "ssh": runtime.openSSHTerminal()
+            case "dismiss": runtime.clearActionError()
+            case "refresh": runtime.refresh(forceStackProbe: true)
+            default:
+                let prefix = "quit:"
+                guard action.hasPrefix(prefix) else { return }
+                let name = String(action.dropFirst(prefix.count))
+                if canQuit(name) { runtime.quitApp(named: name) }
             }
         }
-    }
 
-    private var pairingCard: some View {
-        Card(title: "Active Pairing", icon: "square.stack.3d.up", chip: EvidenceChip(.recorded, label: "VALIDATED")) {
-            LabeledContent("Ubuntu", value: "24.04 LTS")
-            LabeledContent("ROS 2", value: "Jazzy")
-            LabeledContent("Simulator", value: "Gazebo Harmonic 8.15")
-            Text("A validated pairing — you never have to guess which versions belong together.")
-                .font(.callout).foregroundStyle(.secondary)
+        func update(_ view: WKWebView) {
+            guard loaded,
+                  let data = try? JSONSerialization.data(withJSONObject: snapshot(), options: [.sortedKeys]),
+                  data != lastData,
+                  let json = String(data: data, encoding: .utf8) else { return }
+            lastData = data
+            view.evaluateJavaScript("window.updateDarkstarOverview(\(json))", completionHandler: nil)
         }
-    }
 
-    private var px4Card: some View {
-        Card(title: "PX4 SITL", icon: "airplane", chip: EvidenceChip(.recorded, label: "VERIFIED 2026-10-23")) {
-            LabeledContent("Autopilot", value: "PX4-Autopilot")
-            LabeledContent("Bridge", value: "Micro XRCE-DDS · UDP 8888")
-            LabeledContent("Messages", value: "px4_msgs @ 392e831")
-            Text("Golden-demo environment: the same pinned revisions that produced the verified 2026-09-12 swarm flight.")
-                .font(.callout).foregroundStyle(.secondary)
+        private func canQuit(_ name: String) -> Bool {
+            runtime.quittableAppNames.contains(name) && name != "Darkstar Robotics" && name != "RoboticsControlCenter"
         }
-    }
 
-    private var linkCard: some View {
-        Card(title: "Tailscale Link", icon: "network",
-             chip: runtime.tailscaleState.contains("Connected") ? EvidenceChip(.live) : EvidenceChip(.unknown)) {
-            LabeledContent("State", value: runtime.tailscaleState)
-            LabeledContent("Runtime address", value: runtime.sshHost)
-            Text("Your Mac and the runtime find each other anywhere — no port forwarding, no router spelunking.")
-                .font(.callout).foregroundStyle(.secondary)
-        }
-    }
-
-    // MARK: - Resources (split-architecture design §9: know / show / manage)
-
-    private var headroomVerdict: HeadroomVerdict {
-        guard let memory = runtime.memory else { return .unknown }
-        return ResourceRules.runtimeHeadroom(
-            pressure: memory.pressure,
-            availableBytes: memory.availableBytes,
-            reservationBytes: runtime.vmReservationBytes,
-            vmRunning: runtimeRunning)
-    }
-
-    private var verdictColor: Color {
-        switch headroomVerdict {
-        case .fits: return HB.telemetry
-        case .tight: return HB.warning
-        case .wontFit: return HB.alert
-        case .unknown: return HB.steel
-        }
-    }
-
-    private var verdictSentence: String {
-        let top = runtime.topProcesses.first
-        switch headroomVerdict {
-        case .fits:
-            return runtimeRunning
-                ? "Fits — the runtime is resident and this Mac still has headroom."
-                : "Fits — there is room to start the Linux runtime."
-        case .tight:
-            if let top {
-                return "Tight — \(top.name) is using \(Self.fmt(top.bytes)). Quitting heavy apps frees real headroom."
+        private func snapshot() -> [String: Any] {
+            func chip(_ label: String, _ state: String) -> [String: String] {
+                ["label": label, "state": state]
             }
-            return "Tight — memory pressure is elevated."
-        case .wontFit:
-            if let top {
-                return "Won't fit yet — the runtime needs more free memory than this Mac has right now. Biggest consumer: \(top.name) at \(Self.fmt(top.bytes))."
-            }
-            return "Won't fit yet — the runtime needs more free memory than this Mac has right now."
-        case .unknown:
-            return "Not measured yet — the first probe lands a few seconds after launch."
-        }
-    }
 
-    private var resourcesCard: some View {
-        Card(title: "Workstation Resources", icon: "memorychip",
-             chip: runtime.memory != nil ? EvidenceChip(.live) : EvidenceChip(.unknown)) {
+            let live = chip("LIVE", "live")
+            let unknown = chip("UNKNOWN", "unknown")
+            let runtimeBadge = runtime.isRuntimeLive ? live : chip(runtime.vmStatusLabel.uppercased(), "unknown")
+            let running = runtime.vmState == "Running"
+            let restarting = runtime.isForceRestarting
+            let needsRestart = restarting || runtime.runtimeHealth.isUnresponsive
+            var actions: [[String: Any]] = [
+                ["id": needsRestart ? "restart" : (running ? "stop" : "start"),
+                 "label": restarting ? "Restarting…" : (needsRestart ? "Force restart" : (running ? "Stop" : "Start")),
+                 "disabled": restarting],
+                ["id": "console", "label": "Console"],
+                ["id": "ssh", "label": "SSH"],
+            ]
+            if runtime.lastActionError != nil { actions.append(["id": "dismiss", "label": "Dismiss error"]) }
+            let detail = [runtime.runtimeHealth.userMessage, runtime.runtimeHealth.recoverySuggestion,
+                          runtime.lastActionError?.userMessage, runtime.lastActionError?.recoverySuggestion]
+                .compactMap { $0 }.joined(separator: " ")
+            var resources: [String: Any] = [
+                "title": "Workstation Resources", "status": unknown,
+                "rows": [[String]](), "detail": "Measuring this Mac’s memory…",
+            ]
+
             if let memory = runtime.memory {
-                GeometryReader { geo in
-                    ZStack(alignment: .leading) {
-                        RoundedRectangle(cornerRadius: 4).fill(HB.gunmetal)
-                        RoundedRectangle(cornerRadius: 4).fill(HB.cyan)
-                            .frame(width: max(2, geo.size.width * memory.usedFraction))
-                    }
-                }
-                .frame(height: 10)
-                .accessibilityLabel("Memory used \(Self.fmt(memory.usedBytes)) of \(Self.fmt(memory.totalBytes))")
-
-                LabeledContent("Memory used", value: "\(Self.fmt(memory.usedBytes)) of \(Self.fmt(memory.totalBytes))")
-                LabeledContent("Available", value: Self.fmt(memory.availableBytes))
-                LabeledContent("Pressure", value: memory.compressedBytes > 0
-                    ? "\(memory.pressure.label) · \(Self.fmt(memory.compressedBytes)) compressed"
-                    : memory.pressure.label)
+                func format(_ bytes: Int64) -> String { ByteCountFormatter.string(fromByteCount: bytes, countStyle: .memory) }
+                var rows = [["Memory used", "\(format(memory.usedBytes)) of \(format(memory.totalBytes))"],
+                            ["Available", format(memory.availableBytes)], ["Pressure", memory.pressure.label]]
                 if let reservation = runtime.vmReservationBytes {
-                    LabeledContent("Linux runtime", value: runtimeRunning
-                        ? "Running · reserving \(Self.fmt(reservation))"
-                        : "Stopped · needs \(Self.fmt(reservation)) to start")
+                    rows.append(["VM memory", "\(format(reservation)) · \(running ? "Running" : "Stopped")"])
                 }
-                Text(verdictSentence)
-                    .font(.callout.weight(.semibold))
-                    .foregroundStyle(verdictColor)
-                    .padding(.top, 2)
-
-                if !runtime.topProcesses.isEmpty {
-                    Divider().overlay(HB.hairline)
-                    Text("TOP MEMORY USERS")
-                        .font(.system(size: 10, weight: .semibold, design: .monospaced))
-                        .tracking(1.6)
-                        .foregroundStyle(HB.steel)
-                    ForEach(runtime.topProcesses) { process in
-                        HStack {
-                            Text(process.name)
-                            Spacer()
-                            Text(Self.fmt(process.bytes))
-                                .foregroundStyle(.secondary)
-                                .font(.callout.monospacedDigit())
-                            if runtime.quittableAppNames.contains(process.name),
-                               process.name != "Darkstar Robotics",
-                               process.name != "RoboticsControlCenter" {
-                                Button("Quit") { runtime.quitApp(named: process.name) }
-                                    .controlSize(.small)
-                            }
-                        }
-                        .font(.callout)
-                    }
-                    Text("Darkstar never quits your apps on its own — it names the heavy ones and lets you decide.")
-                        .font(.caption).foregroundStyle(.secondary)
+                rows += runtime.topProcesses.map { [$0.name, format($0.bytes)] }
+                let headroom = ResourceRules.runtimeHeadroom(
+                    pressure: memory.pressure, availableBytes: memory.availableBytes,
+                    reservationBytes: runtime.vmReservationBytes, vmRunning: running
+                )
+                let headroomText: String
+                switch headroom {
+                case .fits: headroomText = "Runtime memory headroom: fits"
+                case .tight: headroomText = "Runtime memory headroom: tight"
+                case .wontFit: headroomText = "Runtime memory headroom: insufficient"
+                case .unknown: headroomText = "Runtime memory headroom: unknown"
                 }
-            } else {
-                Text("Measuring this Mac's memory…")
-                    .font(.callout).foregroundStyle(.secondary)
+                resources["status"] = live
+                resources["rows"] = rows
+                resources["actions"] = runtime.topProcesses.filter { canQuit($0.name) }.map {
+                    ["id": "quit:" + $0.name, "label": "Quit " + $0.name]
+                }
+                resources["detail"] = headroomText
+                resources["memoryUsedFraction"] = memory.usedFraction
             }
+
+            let cards: [[String: Any]] = [
+                ["title": "Linux Runtime", "status": runtimeBadge, "actions": actions, "detail": detail,
+                 "rows": [["Virtual machine", runtime.vmName], ["State", runtime.vmStatusLabel]]],
+                ["title": "Active Pairing", "status": chip("VALIDATED", "recorded"),
+                 "rows": [["Ubuntu", "24.04 LTS"], ["ROS 2", "Jazzy"], ["Simulator", "Gazebo Harmonic 8.15"]]],
+                ["title": "PX4 SITL", "status": chip("VERIFIED 2026-10-23", "recorded"),
+                 "rows": [["Autopilot", "PX4-Autopilot"], ["Bridge", "Micro XRCE-DDS · UDP 8888"],
+                          ["Messages", "px4_msgs @ 392e831"]]],
+                ["title": "Runtime Connection", "status": runtime.tailscaleState.contains("Connected") ? live : unknown,
+                 "rows": [["Transport", "Tailscale"], ["State", runtime.tailscaleState],
+                          ["Runtime address", runtime.sshHost]]],
+            ]
+            return [
+                "logo": "../hangar-bay-logo.png",
+                "subtitle": "BUILD • EXPLORE • DEPLOY · \(runtime.hostSummary)",
+                "badges": [chip("RUNTIME · " + runtimeBadge["label", default: "UNKNOWN"], runtimeBadge["state", default: "unknown"]),
+                           chip("GOLDEN DEMO · PASS", "recorded")],
+                "cards": cards, "resources": resources,
+            ]
         }
-    }
-
-    private static func fmt(_ bytes: Int64) -> String {
-        ByteCountFormatter.string(fromByteCount: bytes, countStyle: .memory)
-    }
-}
-
-struct Card<Content: View>: View {
-    let title: String
-    let icon: String
-    var chip: EvidenceChip? = nil
-    @ViewBuilder let content: Content
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 8) {
-                Label(title, systemImage: icon)
-                    .font(.headline)
-                    .foregroundStyle(HB.frost)
-                Spacer()
-                if let chip { chip }
-            }
-            content
-        }
-        .padding(16)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(HB.panel, in: RoundedRectangle(cornerRadius: 10))
-        .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(HB.hairline, lineWidth: 1))
     }
 }

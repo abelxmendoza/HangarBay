@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Darkstar Robotics</title>
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/overview.css">
+  <script src="/overview.js" defer></script>
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <aside>
+    <a class="brand" href="#dashboard"><img src="/logo.png" alt=""><span>Darkstar<small>BUILD • EXPLORE • DEPLOY</small></span></a>
+    <nav aria-label="Workspace">
+      <a href="#dashboard">Dashboard</a>
+      <a href="#preflight">Preflight</a>
+      <a href="#environments">Environments</a>
+      <a href="#hardware">Hardware</a>
+      <a href="#missions">Missions</a>
+      <a href="#viewer">Viewer</a>
+    </nav>
+    <div class="target">Execution target <strong>Local Linux</strong></div>
+  </aside>
+  <main>
+    <section id="dashboard" aria-label="Fleet Overview"><p id="runtime">Checking this machine…</p></section>
+    <section id="preflight">
+      <div class="section-head"><h2>Preflight</h2><button id="refresh">Refresh checks</button></div>
+      <dl id="checks"></dl>
+    </section>
+    <section id="environments">
+      <div class="section-head"><h2>Projects</h2></div>
+      <div id="project-list"></div>
+    </section>
+    <section id="hardware">
+      <div class="section-head"><h2>Hardware</h2></div>
+      <dl id="hardware-checks"></dl>
+    </section>
+    <section id="missions">
+      <div class="section-head"><h2>Missions</h2></div>
+      <div class="mission">
+        <div class="section-head"><h3>Omega‑1 · Gazebo room fixture</h3><span id="state" class="badge">IDLE</span></div>
+        <p>Run the existing sala route headless on this machine using a private copy of the fixture.</p>
+        <button class="primary" id="launch">Run Omega‑1</button>
+        <p id="outcome" role="status"></p>
+        <code id="evidence"></code>
+      </div>
+    </section>
+    <section id="viewer">
+      <div class="section-head"><h2>Viewer</h2></div>
+      <div class="mission">
+        <p id="viewer-empty">A completed mission with pose evidence will appear here.</p>
+        <figure id="trace" hidden>
+          <canvas id="plot" width="700" height="300" aria-label="Top-down Gazebo ground-truth pose trace"></canvas>
+          <figcaption id="trace-caption">Top-down Gazebo ground-truth pose trace</figcaption>
+        </figure>
+      </div>
+    </section>
+  </main>
+</body>
+</html>
