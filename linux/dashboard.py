@@ -234,6 +234,8 @@ class Dashboard(BaseHTTPRequestHandler):
         if not self.host_ok():
             return self.json(403, {"error": "Open the local Darkstar address."})
         runtime = self.server.runtime
+        if self.path == "/api/health":
+            return self.json(200, {"service": "darkstar-robotics"})
         if self.path == "/api/workstation":
             return self.json(200, {"runtime": preflight(), "projects": discover(runtime.workspace)})
         if self.path == "/api/mission":

@@ -105,7 +105,19 @@ runtime bridge. Provisioning/download engine lands with the packaging step
 
 ## Native Linux dashboard
 
-Run this from the HangarBay checkout on Ubuntu or inside an Ubuntu guest:
+To add Darkstar to the Ubuntu app menu, run this once from the checkout:
+
+```bash
+python3 linux/desktop.py --install
+```
+
+Open **Darkstar Robotics** from Activities. In GNOME, right-click its icon
+and choose **Add to Favorites** to pin it. The window uses Chrome or Chromium
+app mode and opens the same dashboard without browser tabs. The launcher
+registers only the current user and starts a loopback runtime when needed.
+It uses the files in this checkout, so rerun the installer if you move it.
+
+For headless use or a regular browser, run this from the HangarBay checkout on Ubuntu or inside an Ubuntu guest:
 
 ```bash
 python3 linux/dashboard.py --workspace ~/Desktop
