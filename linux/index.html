@@ -39,11 +39,14 @@
     <section id="missions">
       <div class="section-head"><h2>Missions</h2></div>
       <div class="mission">
-        <div class="section-head"><h3>Omega‑1 · Gazebo room fixture</h3><span id="state" class="badge">IDLE</span></div>
-        <p>Run the existing sala route headless on this machine using a private copy of the fixture.</p>
-        <button class="primary" id="launch">Run Omega‑1</button>
+        <div class="section-head"><h3>Rover verification</h3><span id="state" class="badge">IDLE</span></div>
+        <p>Run clear and blocked routes on a public synthetic Gazebo fixture, or open the private Omega‑1 sala run.</p>
+        <button class="primary" id="verify">Run clear and blocked</button>
+        <button id="launch">Run Omega‑1 sala</button>
         <p id="launch-error" role="alert" hidden></p>
         <p id="outcome" role="status"></p>
+        <ul id="case-results" hidden></ul>
+        <a id="download" href="/api/mission/evidence.zip" download="darkstar-rover-evidence.zip" hidden>Download evidence bundle</a>
         <code id="evidence"></code>
       </div>
     </section>

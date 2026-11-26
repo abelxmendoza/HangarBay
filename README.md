@@ -134,3 +134,27 @@ The macOS and Linux Fleet Overview render the same HTML, CSS, and JavaScript
 from `Sources/RoboticsControlCenter/Overview`. Runtime adapters supply local
 Ubuntu readings on Linux and UTM controls on macOS. The other macOS views
 remain native SwiftUI.
+
+### Public rover verification fixture
+
+Select **Missions → Run clear and blocked**. The public fixture runs without a
+sibling checkout, room scan, or connected robot. It requires Gazebo Harmonic
+with headless Ogre2 rendering and the system Python packages
+`python3-gz-transport13` and `python3-gz-msgs10`.
+
+The synthetic rover drives a fixed-duration straight route and stops on a
+simulated forward lidar return. The second world moves only the box into the
+route. A separate evaluation uses sampled Gazebo ground truth and predeclared
+thresholds for clearance, forward progress and settling. The clearance is a
+planar bounding-circle estimate, and the fixture scores neither contact
+events nor physical rover behavior.
+
+Download the evidence bundle from the result. It includes both worlds,
+sensor and pose traces, command samples, logs, a JSON verdict, input hashes,
+and the exact script and scenario to rerun. The same runner works headless
+from the CLI and returns 0 for both cases passing or 1 for a recorded failure.
+
+```bash
+run=$(mktemp -d)
+python3 linux/rover_verification.py "$run/verification"
+```

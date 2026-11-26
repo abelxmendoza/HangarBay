@@ -2,6 +2,7 @@
 """Darkstar's local Ubuntu workstation dashboard."""
 import argparse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import importlib.util
 import json
 import os
 from pathlib import Path
@@ -72,15 +73,31 @@ def trace_summary(evidence):
             "points": [[pose["x"], pose["y"]] for pose in evidence["ground_truth_trace"]]}
 
 
+def public_run(folder):
+    evidence = folder / "verification/report.json"
+    report = json.loads(evidence.read_text())
+    points = []
+    trace = evidence.parent / "blocked/trace.json"
+    if trace.is_file():
+        points = [pose[1:] for pose in json.loads(trace.read_text())["pose_txy"]]
+    return {"state": "RECORDED", "folder": str(folder), "evidence": str(evidence),
+            "verdict": report["verdict"], "cases": report["cases"], "points": points,
+            "trace_label": "Synthetic blocked run",
+            "bundle": (evidence.parent / "evidence.zip").is_file()}
+
+
 def latest_recorded_run(output):
     candidates = []
-    for evidence in output.glob("*/scan/gazebo/execution.json"):
+    for evidence in [*output.glob("*/scan/gazebo/execution.json"),
+                     *output.glob("*/verification/report.json")]:
         try:
             candidates.append((evidence.stat().st_mtime_ns, evidence))
         except OSError:
             continue
     for _, evidence in sorted(candidates, reverse=True):
         try:
+            if evidence.name == "report.json":
+                return public_run(evidence.parents[1])
             result = trace_summary(json.loads(evidence.read_text()))
         except (OSError, ValueError, KeyError, TypeError):
             continue
@@ -100,12 +117,20 @@ class Runtime:
         self.process = None
         self.closing = False
 
-    def start(self):
+    def start(self, synthetic=False):
         omega = self.workspace / "Omega-Code"
-        if not (omega / "scripts/gazebo_sala_demo.py").is_file() or not (omega / FIXTURE / "manifest.json").is_file():
+        if not synthetic and (not (omega / "scripts/gazebo_sala_demo.py").is_file()
+                              or not (omega / FIXTURE / "manifest.json").is_file()):
             raise ValueError("Omega-Code's Gazebo runner or local sala fixture is missing.")
         if not shutil.which("gz"):
             raise ValueError("Gazebo is missing from PATH.")
+        if synthetic:
+            try:
+                bindings = all(importlib.util.find_spec(name) for name in ("gz.transport13", "gz.msgs10"))
+            except ModuleNotFoundError:
+                bindings = False
+            if not bindings:
+                raise ValueError("Use system Python with python3-gz-transport13 and python3-gz-msgs10 installed.")
         with self.lock:
             if self.closing:
                 raise ValueError("The dashboard is shutting down.")
@@ -114,7 +139,7 @@ class Runtime:
             folder = self.output / uuid.uuid4().hex
             folder.mkdir(parents=True, exist_ok=False, mode=0o700)
             self.run = {"state": "RUNNING", "folder": str(folder)}
-            self.worker = threading.Thread(target=self.execute, args=(omega, folder))
+            self.worker = threading.Thread(target=self.execute, args=(omega, folder, synthetic))
             self.worker.start()
 
     def close(self):
@@ -136,21 +161,24 @@ class Runtime:
         except ProcessLookupError:
             pass
 
-    def execute(self, omega, folder):
+    def execute(self, omega, folder, synthetic):
         result = {"state": "ERROR", "folder": str(folder)}
-        evidence = None
         process = None
         timed_out = False
         try:
-            shutil.copytree(omega / FIXTURE, folder / "scan",
-                            ignore=shutil.ignore_patterns("gazebo", "route_check.*"))
+            if synthetic:
+                args = [str(HERE / "rover_verification.py"), str(folder / "verification")]
+            else:
+                shutil.copytree(omega / FIXTURE, folder / "scan",
+                                ignore=shutil.ignore_patterns("gazebo", "route_check.*"))
+                args = [str(omega / "scripts/gazebo_sala_demo.py"),
+                        str(folder / "scan"), "--run", "--headless"]
             with (folder / "runtime.log").open("w") as log:
                 with self.lock:
                     if self.closing:
                         raise ValueError("The dashboard closed before the simulator started.")
                     process = self.process = subprocess.Popen(
-                        [sys.executable, str(omega / "scripts/gazebo_sala_demo.py"),
-                         str(folder / "scan"), "--run", "--headless"],
+                        [sys.executable, *args],
                         cwd=folder, stdout=log, stderr=subprocess.STDOUT, start_new_session=True,
                     )
                 try:
@@ -166,7 +194,9 @@ class Runtime:
                         process.wait()
             evidence = folder / "scan/gazebo/execution.json"
             result["exit_code"] = process.returncode
-            if evidence.is_file():
+            if synthetic and (folder / "verification/report.json").is_file():
+                result.update(public_run(folder))
+            elif evidence.is_file():
                 result.update(trace_summary(json.loads(evidence.read_text())), state="RECORDED",
                               evidence=str(evidence))
             else:
@@ -209,6 +239,16 @@ class Dashboard(BaseHTTPRequestHandler):
         if self.path == "/api/mission":
             with runtime.lock:
                 return self.json(200, runtime.run)
+        if self.path == "/api/mission/evidence.zip":
+            with runtime.lock:
+                run = runtime.run.copy()
+            if run.get("bundle"):
+                bundle = Path(run["folder"]) / "verification/evidence.zip"
+                try:
+                    return self.response(200, "application/zip", bundle.read_bytes())
+                except OSError:
+                    pass
+            return self.json(404, {"error": "No synthetic evidence bundle is available."})
         files = {"/": ("index.html", "text/html"), "/app.js": ("app.js", "text/javascript"),
                  "/style.css": ("style.css", "text/css"),
                  "/logo.png": ("../Sources/RoboticsControlCenter/hangar-bay-logo.png", "image/png")}
@@ -225,10 +265,10 @@ class Dashboard(BaseHTTPRequestHandler):
         origin = f"http://127.0.0.1:{self.server.server_port}"
         if not self.host_ok() or self.headers.get("Origin") != origin or self.headers.get("X-Darkstar") != "1":
             return self.json(403, {"error": "Start missions from the local Darkstar dashboard."})
-        if self.path != "/api/mission":
+        if self.path not in {"/api/mission", "/api/mission/verification"}:
             return self.json(404, {"error": "Action not found."})
         try:
-            self.server.runtime.start()
+            self.server.runtime.start(synthetic=self.path.endswith("/verification"))
         except (OSError, ValueError) as exc:
             return self.json(409, {"error": str(exc)})
         self.json(202, {"state": "RUNNING"})

@@ -82,7 +82,7 @@ async function loadWorkstation() {
   }
 }
 
-function drawTrace(points) {
+function drawTrace(points, label) {
   const figure = select("trace");
   figure.hidden = !points?.length;
   select("viewer-empty").hidden = !figure.hidden;
@@ -112,16 +112,24 @@ function drawTrace(points) {
     context.fillStyle = color;
     context.fill();
   }
-  select("trace-caption").textContent = `Top-down Gazebo ground-truth pose trace · ${points.length} samples · white start, orange end`;
+  select("trace-caption").textContent = `${label || "Top-down Gazebo ground-truth pose trace"} · ${points.length} samples · white start, orange end`;
 }
 
 async function loadMission() {
   const run = await request("/api/mission");
   select("state").textContent = run.state;
-  select("launch").disabled = run.state === "RUNNING";
+  select("launch").disabled = select("verify").disabled = run.state === "RUNNING";
+  select("download").hidden = !run.bundle;
+  const cases = select("case-results");
+  cases.hidden = !run.cases?.length;
+  cases.replaceChildren(...(run.cases || []).map((entry) => {
+    const clearance = entry.minimum_sampled_clearance_m;
+    const detail = clearance == null ? "no clearance estimate" : `${clearance.toFixed(3)} m minimum sampled clearance`;
+    return element("li", `${entry.case}: ${entry.verdict} · ${detail} · ${entry.stop_reason.replaceAll("_", " ")}`);
+  }));
   select("outcome").textContent = [run.verdict?.replaceAll("_", " "), run.detail].filter(Boolean).join(". ");
   select("evidence").textContent = run.evidence || run.folder || "";
-  drawTrace(run.points);
+  drawTrace(run.points, run.trace_label);
 }
 
 function updateNav() {
@@ -131,18 +139,20 @@ function updateNav() {
 }
 
 select("refresh").addEventListener("click", loadWorkstation);
-select("launch").addEventListener("click", async () => {
-  select("launch").disabled = true;
+async function launch(path) {
+  select("launch").disabled = select("verify").disabled = true;
   select("launch-error").hidden = true;
   try {
-    await request("/api/mission", { method: "POST", headers: { "X-Darkstar": "1" } });
+    await request(path, { method: "POST", headers: { "X-Darkstar": "1" } });
     await loadMission();
   } catch (error) {
     select("launch-error").textContent = error.message;
     select("launch-error").hidden = false;
-    select("launch").disabled = false;
+    select("launch").disabled = select("verify").disabled = false;
   }
-});
+}
+select("launch").addEventListener("click", () => launch("/api/mission"));
+select("verify").addEventListener("click", () => launch("/api/mission/verification"));
 window.addEventListener("hashchange", updateNav);
 updateNav();
 loadWorkstation();

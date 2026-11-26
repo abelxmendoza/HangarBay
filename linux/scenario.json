@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "source": "synthetic",
+  "units": "metres",
+  "goal_x_m": 0.65,
+  "drive_duration_s": 6.0,
+  "drive_speed_m_s": 0.16,
+  "stop_range_m": 0.43,
+  "minimum_clearance_m": 0.10,
+  "rover_radius_m": 0.20,
+  "obstacle_size_m": [0.28, 0.36, 0.45],
+  "clear_obstacle_xy_m": [0.90, 0.85],
+  "blocked_obstacle_xy_m": [0.90, 0.0]
+}
