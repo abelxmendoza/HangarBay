@@ -72,11 +72,29 @@ def trace_summary(evidence):
             "points": [[pose["x"], pose["y"]] for pose in evidence["ground_truth_trace"]]}
 
 
+def latest_recorded_run(output):
+    candidates = []
+    for evidence in output.glob("*/scan/gazebo/execution.json"):
+        try:
+            candidates.append((evidence.stat().st_mtime_ns, evidence))
+        except OSError:
+            continue
+    for _, evidence in sorted(candidates, reverse=True):
+        try:
+            result = trace_summary(json.loads(evidence.read_text()))
+        except (OSError, ValueError, KeyError, TypeError):
+            continue
+        return {**result, "state": "RECORDED", "evidence": str(evidence),
+                "folder": str(evidence.parents[2]),
+                "detail": "Recovered from disk. See runtime.log for launch details."}
+    return {"state": "IDLE"}
+
+
 class Runtime:
     def __init__(self, workspace, output):
         self.workspace = workspace
         self.output = output
-        self.run = {"state": "IDLE"}
+        self.run = latest_recorded_run(output)
         self.lock = threading.Lock()
         self.worker = None
         self.process = None

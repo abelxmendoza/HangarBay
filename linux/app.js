@@ -133,11 +133,13 @@ function updateNav() {
 select("refresh").addEventListener("click", loadWorkstation);
 select("launch").addEventListener("click", async () => {
   select("launch").disabled = true;
+  select("launch-error").hidden = true;
   try {
     await request("/api/mission", { method: "POST", headers: { "X-Darkstar": "1" } });
     await loadMission();
   } catch (error) {
-    select("outcome").textContent = error.message;
+    select("launch-error").textContent = error.message;
+    select("launch-error").hidden = false;
     select("launch").disabled = false;
   }
 });

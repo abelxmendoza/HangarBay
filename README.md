@@ -121,7 +121,8 @@ Gazebo runner and its local sala fixture. Omega-Code's own runtime
 dependencies must be installed. Darkstar copies the fixture into a private
 run directory under `~/.local/state/darkstar/runs` (or `XDG_STATE_HOME`),
 keeps the runtime log and evidence, and plots the ground-truth pose trace
-when one is available. A recorded result can contain a failed verdict.
+when one is available. On restart, the Viewer recovers the most recent
+readable mission evidence. A recorded result can contain a failed verdict.
 Use **Ctrl+C** in the dashboard terminal to stop the server and its active
 mission.
 
