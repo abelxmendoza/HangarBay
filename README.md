@@ -124,6 +124,10 @@ python3 linux/dashboard.py --workspace ~/Desktop
 ```
 
 Darkstar opens a loopback-only dashboard at `http://127.0.0.1:8765`.
+Preflight can also export the existing read-only PX4 workstation audit as a
+ZIP containing Markdown and JSON from the same run. The audit targets Ubuntu
+24.04 and ROS 2 Jazzy, independently of the active local rover runtime.
+
 It reads local Ubuntu, ROS 2, Gazebo and GPU information and discovers
 supported repositories beneath the workspace directory. It uses the local
 Linux environment directly and requires no VM or additional Python packages.

@@ -3,6 +3,7 @@
 import argparse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import importlib.util
+from io import BytesIO
 import json
 import os
 from pathlib import Path
@@ -11,9 +12,11 @@ import shutil
 import signal
 import subprocess
 import sys
+from tempfile import TemporaryDirectory
 import threading
 import uuid
 import webbrowser
+from zipfile import ZIP_DEFLATED, ZipFile
 
 HERE = Path(__file__).resolve().parent
 PROJECTS = (
@@ -66,6 +69,19 @@ def preflight():
         "memory": memory_snapshot(),
         "gpu": probe(["nvidia-smi", "--query-gpu=name,memory.total", "--format=csv,noheader"]),
     }
+
+
+def workstation_audit():
+    """Run the existing read-only auditor once and package both renderings."""
+    auditor = HERE.parent / "tools/workstation-audit/audit.py"
+    bundle = BytesIO()
+    with TemporaryDirectory(prefix="darkstar-audit-") as temp:
+        subprocess.run([sys.executable, "-B", str(auditor), "--out-dir", temp],
+                       check=True, timeout=60, capture_output=True)
+        with ZipFile(bundle, "w", compression=ZIP_DEFLATED) as archive:
+            for name in ("audit.json", "audit.md"):
+                archive.write(Path(temp) / name, name)
+    return bundle.getvalue()
 
 
 def trace_summary(evidence):
@@ -214,11 +230,13 @@ class Runtime:
 
 
 class Dashboard(BaseHTTPRequestHandler):
-    def response(self, status, mime, data):
+    def response(self, status, mime, data, download=None):
         self.send_response(status)
         self.send_header("Content-Type", mime)
         self.send_header("Content-Length", str(len(data)))
         self.send_header("Cache-Control", "no-store")
+        if download:
+            self.send_header("Content-Disposition", f'attachment; filename="{download}"')
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Content-Security-Policy", "default-src 'self'; frame-ancestors 'none'")
         self.end_headers()
@@ -238,6 +256,12 @@ class Dashboard(BaseHTTPRequestHandler):
             return self.json(200, {"service": "darkstar-robotics"})
         if self.path == "/api/workstation":
             return self.json(200, {"runtime": preflight(), "projects": discover(runtime.workspace)})
+        if self.path == "/api/workstation/audit.zip":
+            try:
+                return self.response(200, "application/zip", workstation_audit(),
+                                     download="darkstar-workstation-audit.zip")
+            except (OSError, subprocess.SubprocessError):
+                return self.json(503, {"error": "The workstation audit could not complete."})
         if self.path == "/api/mission":
             with runtime.lock:
                 return self.json(200, runtime.run)

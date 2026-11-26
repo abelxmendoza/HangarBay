@@ -53,4 +53,4 @@ canvas { width: min(100%, 700px); height: auto; background: #0a0f14; border: 1px
   #checks, #project-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 #case-results { color: var(--text); padding-left: 20px; }
-#download { color: var(--cyan); margin-right: 12px; }
+#download, .download-link { color: var(--cyan); margin-right: 12px; }
