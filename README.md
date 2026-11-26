@@ -102,3 +102,9 @@ v0.1 — first native build, written 2026-10-23. Runtime probes are real
 currently show their out-of-band verified state and move in-app with the
 runtime bridge. Provisioning/download engine lands with the packaging step
 (one setup script + golden image) described in the project notes.
+
+Post-v0.4, November 2026 — live-runtime preflight merged, and
+`bash dev.sh sim`: fly PX4 SITL inside the app runtime and view it from
+the Mac, with the sim flight landing after a failed climb check and
+failing loudly if landing isn't confirmed (Nov 9). Darkstar Ubuntu
+desktop preview published Nov 26.
