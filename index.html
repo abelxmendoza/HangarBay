@@ -360,6 +360,7 @@ footer a:hover{color:var(--text)}
       <a href="#environments">Environments</a>
       <a href="#hardware">Hardware</a>
       <a href="#mission">Mission</a>
+      <a href="#linux">Ubuntu</a>
       <a href="#download">Download</a>
       <a href="#run">Get it</a>
     </div>
@@ -377,22 +378,22 @@ footer a:hover{color:var(--text)}
     </div>
     <div class="hero-kicker">
       <span class="rule"></span>
-      <p>Darkstar Robotics · Native macOS · Managed Linux Runtime</p>
-      <span class="chip chip-live">v0.4.0 — Released</span>
+      <p>Darkstar Robotics · macOS + Ubuntu · Robotics Workstation</p>
+      <span class="chip chip-live">macOS v0.4.0 · Ubuntu preview</span>
     </div>
     <h1>Build.<br/>Explore.<br/><span class="red">Deploy.</span></h1>
-    <p class="hero-sub">Darkstar Robotics is a robotics development workstation that lives on your MacBook while the Linux runtime runs managed underneath. <strong>Less setup friction. Clearer diagnostics. Evidence you can inspect.</strong> One calm place for ROS, Gazebo, PX4 — and the firmware inside the robot.</p>
+    <p class="hero-sub">Darkstar Robotics brings setup, simulation, and verification into one workstation. Use the managed Ubuntu guest on macOS or run directly on Ubuntu. <strong>Less setup friction. Clearer diagnostics. Evidence you can inspect.</strong> One calm place for ROS, Gazebo, PX4 — and the firmware inside the robot.</p>
     <div class="hero-ctas">
-      <a class="btn btn-red" href="https://github.com/abelxmendoza/HangarBay/releases/latest/download/DarkstarRobotics-Installer-v0.4.0.zip">Download the Installer</a>
+      <a class="btn btn-red" href="https://github.com/abelxmendoza/HangarBay/releases/latest/download/DarkstarRobotics-Installer-v0.4.0.zip">Download for macOS</a>
       <a class="btn btn-ghost" href="#demo">▶ Watch the demo</a>
-      <a class="btn btn-ghost" href="#download">Download details</a>
+      <a class="btn btn-ghost" href="#linux">Install on Ubuntu</a>
       <a class="btn btn-ghost" href="https://github.com/abelxmendoza/HangarBay" target="_blank" rel="noopener">View source on GitHub</a>
     </div>
     <div class="hero-meta">
       <span><b>macOS 14+</b> host</span><span class="sep">·</span>
       <span><b>Ubuntu 24.04</b> runtime in UTM</span><span class="sep">·</span>
       <span><b>ROS 2 Jazzy</b> + Gazebo Harmonic</span><span class="sep">·</span>
-      <span><b>Tailscale</b> link</span>
+      <span><b>Ubuntu</b> desktop preview</span>
     </div>
   </div>
 </header>
@@ -717,6 +718,34 @@ footer a:hover{color:var(--text)}
   </div>
 </section>
 
+<!-- ================= UBUNTU ================= -->
+<section id="linux" style="background:var(--bg-2);border-top:1px solid var(--line-soft)">
+  <div class="wrap">
+    <div class="sec-head">
+      <span class="sec-idx">Ubuntu desktop preview</span>
+      <h2>Open Darkstar from your dock.</h2>
+      <p>Install a per-user launcher that opens Darkstar in its own window. Ubuntu runs the shared Fleet Overview directly with live ROS 2, Gazebo, memory, and GPU readings.</p>
+    </div>
+    <div class="run-grid">
+      <div class="code-box">
+        <div class="cb-bar"><span>Terminal — Ubuntu</span></div>
+        <pre>git clone -b codex/linux-dashboard-parity https://github.com/abelxmendoza/HangarBay.git
+cd HangarBay
+python3 linux/desktop.py --install</pre>
+      </div>
+      <div>
+        <ul class="req-list">
+          <li><span><b>Launch</b> — open Darkstar Robotics from Activities and add it to Favorites.</span></li>
+          <li><span><b>Projects</b> — discover Jetson RealSense, RealmForge, RobotForge, Omega-Code, and PX4 checkouts.</span></li>
+          <li><span><b>Verify</b> — run the bundled clear and blocked Gazebo cases, inspect the trace, and download a runnable evidence bundle.</span></li>
+          <li><span><b>Requirements</b> — Python 3 and Chrome or Chromium for the window. The rover fixture also needs Gazebo Harmonic and its system Python bindings.</span></li>
+        </ul>
+        <a class="btn btn-ghost" href="https://github.com/abelxmendoza/HangarBay/tree/codex/linux-dashboard-parity#native-linux-dashboard">Ubuntu preview source ↗</a>
+      </div>
+    </div>
+  </div>
+</section>
+
 <!-- ================= DOWNLOAD ================= -->
 <section id="download">
   <div class="wrap">
@@ -732,7 +761,7 @@ footer a:hover{color:var(--text)}
         <p>The installer GUI checks for an existing install, shows what it found, and installs Darkstar Robotics to your Applications folder in one click. Prefer to skip the installer? The app-only zip is the same build, ready to drag in yourself.</p>
         <p>New in v0.4.0: the validated application catalog and the Omega-Ubuntu theme ship in the tree, error handling is typed end to end, and the installer is transactional — a failed install rolls back cleanly instead of leaving a half-copied app behind.</p>
         <div class="dl-actions">
-          <a class="btn btn-red" href="https://github.com/abelxmendoza/HangarBay/releases/latest/download/DarkstarRobotics-Installer-v0.4.0.zip">Download the Installer</a>
+          <a class="btn btn-red" href="https://github.com/abelxmendoza/HangarBay/releases/latest/download/DarkstarRobotics-Installer-v0.4.0.zip">Download for macOS</a>
           <a class="dl-alt" href="https://github.com/abelxmendoza/HangarBay/releases/latest/download/DarkstarRobotics-v0.4.0.zip">App only (zip)</a>
           <a class="dl-alt" href="https://github.com/abelxmendoza/HangarBay/releases" target="_blank" rel="noopener">All releases / release notes ↗</a>
         </div>
