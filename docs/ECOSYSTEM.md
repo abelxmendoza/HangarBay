@@ -3,6 +3,12 @@
 Status: architecture decision, recorded 2026-10-23. This document describes
 a proposed integration boundary — **not** functionality already implemented.
 
+## Current cross-app roadmap
+
+The 2026-11-29 [Darkstar Robotics integration plan](https://github.com/abelxmendoza/RobotForge-Hackathon/blob/main/docs/superpowers/plans/2026-11-29-darkstar-robotics.md) extends the ecosystem to RealmForge XR. The first milestone is a measured living-room twin in RealmForge on desktop and in Quest VR. RobotForge owns Omega1 design and physical simulation. RobotForge’s foundation repository tracks reproducible models and calibration evidence. Darkstar’s existing macOS workstation adds project links to both apps, tools, pinned scenario revisions and simulation results. See the [RealSense, Jetson and LingBot-Map capture plan](https://github.com/abelxmendoza/RobotForge-Hackathon/blob/main/docs/superpowers/plans/2026-11-29-realsense-lingbot-map.md).
+
+The October architecture decision below records the earlier two-product split.
+
 ## The two products
 
 | | Hangar Bay | RobotForge |

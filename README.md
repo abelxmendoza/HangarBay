@@ -43,6 +43,10 @@ the Dashboard flags a VM that UTM calls running but that hasn't answered
 SSH for 2 minutes and offers **Force restart**. Golden images ship with a
 3-second boot menu so you can always pick the previous kernel.
 
+## Digital twin projects
+
+Darkstar is the planned project home for living-room and other environment twins built in RealmForge XR and robots built or selected in RobotForge. The [ecosystem roadmap](docs/ECOSYSTEM.md#current-cross-app-roadmap) tracks the living-room pilot, Omega1 simulation and the shared scenario handoff.
+
 ## Why I built it
 
 Darkstar Robotics started with two things I care about: robotics and the experience of using a MacBook.
