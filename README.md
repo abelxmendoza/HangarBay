@@ -6,6 +6,21 @@
 
 *BUILD • EXPLORE • DEPLOY*
 
+## Status (Dec 26, 2026)
+
+Darkstar Robotics is a native macOS app in development (the GitHub repo keeps
+its original name, HangarBay). Latest release notes in this README are v0.4
+(Oct 24, 2026); work since then: live-runtime preflight and
+`bash dev.sh sim` — fly PX4 SITL inside the app runtime and view it from the
+Mac (Nov 9, 2026, simulation only) — a Darkstar Ubuntu desktop preview
+published Nov 26, 2026, and documentation of the shared digital-twin
+workflow across Darkstar, RobotForge, and RealmForge XR (Nov 29, 2026, the
+latest commit on `main` as of this update).
+
+There is no public live URL for the app in this README; it runs locally on a
+Mac (see "Run it"). The Nov 26 desktop preview's download location is not
+recorded here.
+
 A native macOS app (Swift + SwiftUI) — a robotics development
 workstation that gives budding roboticists one friendly place for
 robotics development on their MacBook:
@@ -16,19 +31,22 @@ robotics development on their MacBook:
   runtime (memory, disk, Xcode, UTM, VM state, Tailscale, ROS 2, Gazebo,
   PX4), gives each failed item a one-click remedy where one exists, and
   lists every heavy dependency with its size, source, and download state.
-- **Environments** — validated pairings (Ubuntu 24.04 + ROS 2 Jazzy +
-  Gazebo Harmonic today; Ubuntu 22.04 + ROS 2 Humble next). Pick what you
-  want to build, never which versions "go together".
-- **Hardware** — photo/scan intake: drop a picture of a board, flight
-  controller, label, or QR code and the fleet starts from what you own.
-  (Recognition engine plugs in behind this intake.)
-- **Missions** — the PX4 swarm-recovery golden demo with its verified
-  evidence (PASS · 8.095 m min separation · 641 samples · 2 reassignments).
+- **Environments** — pairings the app knows how to set up (Ubuntu 24.04 +
+  ROS 2 Jazzy + Gazebo Harmonic today; Ubuntu 22.04 + ROS 2 Humble is
+  planned, not shipped). The aim is to pick what you want to build rather
+  than which versions "go together".
+- **Hardware** — photo/scan intake for pictures of a board, flight
+  controller, label, or QR code. The recognition engine that would identify
+  parts from those photos is not built yet; it plugs in behind this intake.
+- **Missions** — the PX4 swarm-recovery golden demo (simulation) with its
+  verified evidence (PASS · 8.095 m min separation · 641 samples ·
+  2 reassignments).
 - **Viewer** — embedded replay/telemetry viewing.
 
 The Linux side runs in a managed runtime under the hood (the Omega-Ubuntu
-UTM VM is the working prototype, built and tuned Oct 2026). The user never
-touches a terminal, an apt lock, or a version matrix.
+UTM VM is the working prototype, built and tuned Oct 2026). The goal is that the user does not have to touch a terminal, an apt lock, or
+a version matrix for the supported setup flow; that flow is still being
+built out (see Status).
 
 **Runtime VM disk:** give the Ubuntu 24.04 VM a 64 GB drive. The full
 install (ROS 2 desktop, Gazebo, PX4 SITL build, workspace) takes ~15 GB;
@@ -111,4 +129,5 @@ Post-v0.4, November 2026 — live-runtime preflight merged, and
 `bash dev.sh sim`: fly PX4 SITL inside the app runtime and view it from
 the Mac, with the sim flight landing after a failed climb check and
 failing loudly if landing isn't confirmed (Nov 9). Darkstar Ubuntu
-desktop preview published Nov 26.
+desktop preview published Nov 26. Nov 29: the shared digital-twin workflow
+(Darkstar / RobotForge / RealmForge XR) documented in `docs/ECOSYSTEM.md`.
